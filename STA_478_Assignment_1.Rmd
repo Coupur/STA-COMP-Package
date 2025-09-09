@@ -1,0 +1,125 @@
+---
+title: "STA_478_Assignment_1"
+author: "Sam Utzinger"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+```{r message=FALSE, warning=FALSE}
+library(tidyverse)
+```
+
+
+
+## Exercise 1
+a.
+```{r message=FALSE, warning=FALSE}
+load("C:/Users/samut/Downloads/compstats1.RData" )
+```
+b.
+```{r}
+str(ages)
+
+data <- factor(
+  if_else( ages>=18, "Adult", "Minor"),
+  levels=c("Minor", "Adult")
+  )
+
+data
+```
+
+## Exercise 2
+a.
+```{r}
+data("ChickWeight")
+```
+b.
+```{r}
+day_10_20<- ChickWeight %>% filter(Time %in% c(10,20)) 
+```
+c.
+```{r}
+day_10_20 %>%  group_by(Diet, Time)  %>%  summarise( mean_weight = mean(weight), sd_weight   = sd(weight))
+```
+
+## Exercise 3
+a.
+```{r}
+Survey <- read.csv("https://www.lock5stat.com/datasets3e/StudentSurvey.csv",
+    na.strings=c(""," ")) %>%
+    mutate(Year = factor(Year, levels=c("FirstYear","Sophomore","Junior","Senior"))) %>%
+    mutate(Sex = factor(Sex))
+
+```
+b.
+```{r warning=FALSE}
+gender_year <- Survey %>%  filter(!is.na(Year)) %>% group_by(Sex, Year) %>% summarise(n_responses = n() )
+
+gender_year
+```
+c.
+```{r}
+wide <- gender_year |>
+  pivot_wider(
+    names_from  = Year,
+    values_from = n_responses,
+  )
+wide
+
+```
+## Exercise 4
+a.
+```{r message=FALSE, warning=FALSE}
+library(MASS)
+library(dplyr)
+library(ggplot2)
+```
+b.
+```{r}
+birthwt <- birthwt %>%
+            mutate(race = factor(race, labels=c("White","Black","Other")),
+            smoke = factor(smoke, labels=c("No Smoke", "Smoke")))
+
+```
+c.
+```{r warning=FALSE}
+ggplot(birthwt, aes( bwt )) + geom_histogram(bins = 40)
+
+```
+d.
+```{r warning=FALSE}
+ggplot(birthwt, aes( bwt )) + geom_histogram(bins = 40) + facet_grid(rows = vars(smoke))
+```
+e.
+```{r warning=FALSE}
+ggplot(birthwt, aes( bwt )) + geom_histogram() + facet_grid(rows = vars(smoke), cols = vars(race))
+
+```
+f.
+```{r warning=FALSE}
+ggplot(birthwt, aes(x = bwt, y = after_stat(density))) +# y = ..density.. didnt work? 
+  geom_histogram() +  facet_grid(rows = vars(smoke))
+```
+g.
+```{r warning=FALSE}
+ggplot(birthwt, aes(x = bwt, y = after_stat(density))) +
+  geom_histogram(bins = 40) +
+  geom_density()  +
+  facet_grid(rows = vars(smoke))
+geom_density()
+```
+h.
+```{r warning=FALSE}
+ggplot(birthwt, aes(x = bwt, y = after_stat(density))) +
+  geom_histogram(bins = 40, fill = "cornsilk", color = "grey60") +
+  geom_density()  +
+  facet_grid(rows = vars(smoke))
+geom_density()
+```
+i. I prefer the above example more than this one. The layering of the elements differs depending on the layers. When making graphs that use color, size, direction, or any other dimension it can be useful to order elements right. 
+```{r message=FALSE, warning=FALSE}
+ggplot(birthwt, aes(x = bwt, y = after_stat(density))) +
+    geom_density()  +
+    geom_histogram(bins = 40, fill = "cornsilk", color = "grey60") +
+  facet_grid(rows = vars(smoke))
+geom_density()
+```

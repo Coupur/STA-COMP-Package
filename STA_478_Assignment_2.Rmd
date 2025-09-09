@@ -1,0 +1,117 @@
+---
+title: "STA_478_Assignment_2"
+author: "Sam Utzinger"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+```{r}
+library(ggplot2)
+```
+
+
+# Excersie 1
+Produce a function that is able to generate random samples given an inverse-CDF. The function should take as arguments the inverse-CDF function and sample size. The output should be a vector with length equal to the desired sample size.
+
+```{r}
+
+inverse_CDF <- function(inverse_CDF, n_samples){
+  
+  #u ~ Uniform(0,1)
+  u<- runif(n_samples, 0, 1)
+  
+  #function that turns each u into a value from your target distribution.
+  out <- sapply(u, inverse_CDF)
+  
+  return( out)
+}
+
+set.seed(0)
+inv_exp <- function(p) qexp(p, rate = 2)
+samples <- inverse_CDF(inv_exp , 10000)
+
+df <- data.frame(samples = samples)
+
+ggplot(df, aes(x = samples)) +
+  geom_histogram(aes(y = ..density..), bins = 50, color = "black") +
+  stat_function(fun = dexp, args = list(rate = 2), linewidth = 1) +
+  xlim(0, 2)
+```
+```{r}
+
+
+fast_inv_cdf <- function(inv_cdf, n) inv_cdf(runif(n))
+
+set.seed(0)
+inv_exp <- function(p) qexp(p, rate = 2)
+samples <- fast_inv_cdf(inv_exp, 999999)
+
+library(ggplot2)
+df <- data.frame(samples = samples)
+
+ggplot(df, aes(x = samples)) +
+  geom_histogram(aes(y = ..density..), bins = 50, color = "black") +
+  stat_function(fun = dexp, args = list(rate = 2), linewidth = 1) +
+  xlim(0, 2)
+
+```
+
+each chain is mixing well and show no structure
+
+# Exercise 2
+Produce a function for generating random samples using the Accept/Reject method using closed domain distributions. The function should take as arguments the PDF of the target distribution, the domain of the distribution, and a desired sample size. The output should be a vector with length equal to sample size
+```{r}
+
+AR_method <- fuction(pdf, domain, n_samples) {
+  
+  #find the max hight of the fuction
+  
+  x <- runif(n_samples, 0, 1)
+  y <- runif(n_samples, 0, domain)
+  
+  
+  while(accepts <= n_samples){
+    
+    
+    
+  }
+  
+}
+
+
+
+
+
+```
+
+# Exercise 3
+Produce a Markov-Chain Monte Carlo function for one-dimensional sampling based on the Metropolis Algorithm. The function should take as arguments the target density function (PDF), a proposal function, a starting point, and the number of steps to evaluate. The output should be a vector with length equal to the number of steps.
+```{r}
+MCMC <- fuction(n_samples, start, step){
+  
+}
+```
+
+```{r}
+samples <- numberic()
+samples[1]<- 95
+
+sd_step<- 15
+
+set.seed(1)
+proposed_step<- rnorm(1, samples[1], sd_step)
+
+#fins density of each point
+
+#compare the two vaues we got Accept/ Reject
+
+#check if its more than 1
+
+#if its more than one keep
+
+#
+```
+
+# Exercise 4
+Prepare a function that can accept multiple MCMC chains and produce Gelman diagnostics. The function should produce a tabular output of the within-chain variance $(W)$, between-chain variance $(B)$, weighted variance estimate $(\hat{\sigma}^2)$, the Gelman ratio $(\hat{R})$, and the effective sample size $(n_{eff} )$.
+```{r}
+```
