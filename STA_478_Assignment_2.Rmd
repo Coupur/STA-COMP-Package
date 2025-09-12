@@ -4,7 +4,7 @@ author: "Sam Utzinger"
 date: "`r Sys.Date()`"
 output: pdf_document
 ---
-```{r}
+```{r message=FALSE, warning=FALSE}
 library(ggplot2)
 ```
 
@@ -12,7 +12,7 @@ library(ggplot2)
 # Excersie 1
 Produce a function that is able to generate random samples given an inverse-CDF. The function should take as arguments the inverse-CDF function and sample size. The output should be a vector with length equal to the desired sample size.
 
-```{r}
+```{r message=FALSE, warning=FALSE}
 
 inverse_CDF <- function(inverse_CDF, n_samples){
   
@@ -20,36 +20,24 @@ inverse_CDF <- function(inverse_CDF, n_samples){
   u<- runif(n_samples, 0, 1)
   
   #function that turns each u into a value from your target distribution.
-  out <- sapply(u, inverse_CDF)
+  out <- inverse_CDF(u)
   
   return( out)
 }
 
-set.seed(0)
-inv_exp <- function(p) qexp(p, rate = 2)
-samples <- inverse_CDF(inv_exp , 10000)
-
-df <- data.frame(samples = samples)
-
-ggplot(df, aes(x = samples)) +
-  geom_histogram(aes(y = ..density..), bins = 50, color = "black") +
-  stat_function(fun = dexp, args = list(rate = 2), linewidth = 1) +
-  xlim(0, 2)
-```
-```{r}
-
-
 fast_inv_cdf <- function(inv_cdf, n) inv_cdf(runif(n))
+```
 
+
+```{r, warning=FALSE}
 set.seed(0)
 inv_exp <- function(p) qexp(p, rate = 2)
 samples <- fast_inv_cdf(inv_exp, 999999)
 
-library(ggplot2)
 df <- data.frame(samples = samples)
 
 ggplot(df, aes(x = samples)) +
-  geom_histogram(aes(y = ..density..), bins = 50, color = "black") +
+  geom_histogram(aes(y = after_stat(density)), bins = 50, color = "black") +
   stat_function(fun = dexp, args = list(rate = 2), linewidth = 1) +
   xlim(0, 2)
 
@@ -59,59 +47,164 @@ each chain is mixing well and show no structure
 
 # Exercise 2
 Produce a function for generating random samples using the Accept/Reject method using closed domain distributions. The function should take as arguments the PDF of the target distribution, the domain of the distribution, and a desired sample size. The output should be a vector with length equal to sample size
-```{r}
-
-AR_method <- fuction(pdf, domain, n_samples) {
+```{r, warning=FALSE}
+AR_method <- function(pdf, domain, n_samples) {
   
-  #find the max hight of the fuction
+  #find the max height of the function
+  M <- max(pdf(seq(domain[1], domain[2], length.out = 2001 ))) 
+  M <- M *1.1
   
-  x <- runif(n_samples, 0, 1)
-  y <- runif(n_samples, 0, domain)
+  out <- numeric(n_samples)
   
+  i <- 0
   
-  while(accepts <= n_samples){
+  while(i < n_samples){
     
+    x <- runif(1, domain[1], domain[2])
+    y <- runif(1, 0, M)
+  
     
-    
+    if( y <= pdf(x)){
+     i <- i + 1
+     out[i] <- x
+    }
   }
-  
+  return(out)
 }
-
-
-
-
-
 ```
 
+```{r, warning=FALSE}
+
+set.seed(0)
+alpha.p <- 2
+beta.p <- 5
+
+pdf_beta <- function(x) dbeta(x, alpha.p, beta.p)
+
+out <- AR_method(pdf_beta, c(0,1) , n_samples = 100000)
+
+grid <- data.frame(x = seq(0, 1, length.out = 1000))
+grid$PDF <- pdf_beta(grid$x)
+
+  
+ggplot(grid, aes(x = x)) +
+  geom_line(aes(y = PDF), linewidth = 1) +
+  geom_histogram(data = data.frame(x = out),
+                 aes(x = x, y = after_stat(density)),
+                 bins = 60, alpha = 0.4)
+
+```
 # Exercise 3
 Produce a Markov-Chain Monte Carlo function for one-dimensional sampling based on the Metropolis Algorithm. The function should take as arguments the target density function (PDF), a proposal function, a starting point, and the number of steps to evaluate. The output should be a vector with length equal to the number of steps.
-```{r}
-MCMC <- fuction(n_samples, start, step){
+```{r, warning=FALSE}
+MCMC <- function(PDF, propsal_function, start, n_steps){
+  samples <- numeric(n_steps)
+  samples[1]<- start
+
+  for (i in 2:n_steps){
+    current <- samples[i - 1]
+    samples[i] <-step( current, PDF, propsal_function)
+  }
   
+  return(samples)
 }
+
+step <- function(x, f, q) {
+  xp <- q(x)
+  alpha <- min(1, f(xp) / f(x))
+  x <- ifelse(runif(1) < alpha, xp, x)
+  return(x)
+}
+
+target_pdf <- function(x) p * dnorm(x, mu[1], sd[1]) + (1 - p) * dnorm(x, mu[2], sd[2])
+
+proposal_sd <- 0.4
+proposal_fn <- function(x) rnorm(1, mean = x, sd = proposal_sd)
+
 ```
 
-```{r}
-samples <- numberic()
-samples[1]<- 95
+```{r, warning=FALSE}
 
-sd_step<- 15
+p <- 0.4
+mu <- c(-1, 2)
+sd <- c(.5, 2)
+target.df <- function(x){p * dnorm(x, mu[1], sd[1]) +(1-p) * dnorm(x, mu[2], sd[2])}
 
 set.seed(1)
-proposed_step<- rnorm(1, samples[1], sd_step)
+random_start <- runif(1, min(mu), max(mu))
 
-#fins density of each point
 
-#compare the two vaues we got Accept/ Reject
 
-#check if its more than 1
+out<- MCMC(target.df, proposal_fn, random_start, 10000 )
 
-#if its more than one keep
+attr(out, "accept_rate")
 
-#
+
+
+grid <- data.frame(x = seq(-4, 8, length.out = 400))
+grid$density <- target_pdf(grid$x)
+
+ggplot() +
+  geom_histogram(data = data.frame(x = out),
+                 aes(x = x, y = after_stat(density)),
+                 bins = 60, color = "black") +
+  geom_line(data = grid, aes(x = x, y = density),
+            color = "red", linewidth = 1.2)
 ```
 
 # Exercise 4
 Prepare a function that can accept multiple MCMC chains and produce Gelman diagnostics. The function should produce a tabular output of the within-chain variance $(W)$, between-chain variance $(B)$, weighted variance estimate $(\hat{\sigma}^2)$, the Gelman ratio $(\hat{R})$, and the effective sample size $(n_{eff} )$.
-```{r}
+```{r, warning=FALSE}
+Gelman_diagnostics <- function(chains ) {
+    
+  n <- nrow(chains)  # iterations per chain
+  m <- ncol(chains)  # number of chains
+  
+  W <- mean(apply(chains, 2, var))
+  
+  B <- (n/(m-1))*sum( (apply(chains,2,mean)-mean(chains) )^2)
+
+  sigma2_hat <- ((n - 1) / n) * W + (1 / n) * B
+  
+  R_hat <- sqrt(sigma2_hat / W)
+  
+  n_eff <- (m * n) / (R_hat^2)
+  
+  data.frame(
+    W = W,
+    B = B,
+    sigma2_hat = sigma2_hat,
+    R_hat = R_hat,
+    n_eff = n_eff
+  )
+}
+
+p  <- 0.4
+mu <- c(-1, 2)
+sd <- c(0.5, 2)
+target_pdf <- function(x) p * dnorm(x, mu[1], sd[1]) + (1 - p) * dnorm(x, mu[2], sd[2])
+
+set.seed(1)
+
+proposal_sd <- 0.4
+proposal_fn <- function(x) rnorm(1, mean = x, sd = proposal_sd)
+
+
+m_chains <- 10
+n_steps  <- 10000
+
+#make a data frame and not a vector.
+chains <- matrix(NA_real_, nrow = n_steps, ncol = m_chains)
+
+for (i in seq_len(m_chains))
+{  random_start <- runif(1, min(mu), max(mu))
+  draws <- MCMC(target_pdf, proposal_fn, random_start, n_steps = n_steps)
+  chains[ , i] <- draws
+}
+
+
+df<- Gelman_diagnostics(chains)
+
+df
+
 ```

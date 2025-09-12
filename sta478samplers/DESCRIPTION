@@ -1,0 +1,12 @@
+Package: sta478samplers
+Type: Package
+Title: Simple Samplers for STA 478 (Inverse CDF, Accept-Reject, Metropolis, Gelman Diagnostics)
+Version: 0.1.0
+Authors@R: person(given = "Sam", family = "Utzinger", role = c("aut", "cre"), email = "samutzinger@gmail.com")
+Description: Four lightweight functions for teaching/assignments: inverse-CDF sampling, accept/reject sampling on a closed domain, a 1D Metropolis sampler, and Gelman diagnostics for multiple MCMC chains.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Depends: R (>= 3.5)
+Suggests: ggplot2
