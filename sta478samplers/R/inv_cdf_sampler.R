@@ -11,7 +11,4 @@
 #' x <- inv_cdf_sampler(inv_exp, 1e4)
 #' mean(x); var(x)
 #' @export
-inv_cdf_sampler <- function(inv_cdf, n) {
-  u <- stats::runif(n)
-  inv_cdf(u)
-}
+inv_cdf_sampler <- function(inv_cdf, n) inv_cdf(runif(n))

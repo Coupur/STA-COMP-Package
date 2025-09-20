@@ -1,0 +1,534 @@
+---
+title: "STA_478_Assignment_2"
+author: "Sam Utzinger"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+---
+title: "STA 478 Assignment 3"
+author: "Sam Utzinger"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r message=FALSE, warning=FALSE}
+library(ggplot2)
+library(tidyr)
+library(devtools)
+library(dplyr)
+library(plotly)
+
+
+```
+```{r}
+#I wanted to install my package locally so I used the local path
+#install("C:/Users/samut/OneDrive/Documents/GitHub/STA-COMP-Package/sta478samplers")
+#My package is provided in the current home work upload on canvas
+library(sta478samplers)
+
+```
+
+# Exercise 1
+Beta distribution
+
+```{r}
+alpha_1 <- 12
+beta_1 <- 8
+set.seed(1)
+#from qbeta documentation:
+#x, q	= vector of quantiles.
+beta_distribution <- function(u) qbeta(u, alpha_1, beta_1)
+```
+
+
+### Part A:
+```{r}
+samples_inv <- inv_cdf_sampler(beta_distribution, 10000)
+
+hist(samples_inv, breaks = 50, probability = TRUE,
+     main = "Inverse CDF Sampling from Beta(12,8)", xlab = "x")
+
+```
+### Part B:
+
+```{r}
+pdf <-function(u) dbeta(u, alpha_1, beta_1)
+domain<- c(0,1)
+samples_ar <- accept_reject_sampler(pdf, domain, 10000)
+
+hist(samples_ar, breaks = 50, probability = TRUE,
+     main = "Accept Reject Sampling from Beta(12,8)", xlab = "x")
+```
+### Part C:
+
+```{r}
+
+pdf <-function(u) dbeta(u, alpha_1, beta_1)
+#rnorm not dnorm
+propsal_function <- function(x) {
+  xp<- x + rnorm(n=1, mean= 0, sd= 0.5)
+  xp
+  }
+
+#dont care
+start<- runif(n = 1 , min=0 , max =1 )
+
+samples_mcmc <- MCMC(pdf, propsal_function, start, 1e4)
+
+
+samples_mcmc <- tail(samples_mcmc, 9000)
+
+
+hist(samples_mcmc, breaks = 50, probability = TRUE,
+     main = "Metropolis sampling from Beta(12,8)", xlab = "x")
+
+```
+
+
+### Part D:
+
+```{r}
+samples_Rfuction <- rbeta(10000,alpha_1, beta_1)
+hist(samples_Rfuction, breaks = 50, probability = TRUE,
+     main = "Accept Reject Sampling from Beta(12,8)", xlab = "x")
+```
+
+
+
+# Exercise 2
+```{r}
+#A unique MCMC function needs to be made so i can pass in the sigma for the Rayleigh_distribution, 
+#I did not code mine package to do that and in the interest of my time i will just use a new coded function.
+
+MCMC_sigma <- function(PDF, propsal_function, start, n_steps, sigma){
+  samples <- numeric(n_steps)
+  samples[1]<- start
+  step <- function(x, f, q, sigma) {
+    xp <- q(x)
+    alpha <- min(1, f(xp, sigma) / f(x, sigma))
+    x <- ifelse(runif(1) < alpha, xp, x)
+    return(x)
+  }
+  
+  for (i in 2:n_steps){
+    current <- samples[i - 1]
+    samples[i] <-step( current, PDF, propsal_function, sigma)
+  }
+  
+  return(samples)
+}
+```
+
+
+### Part A:
+```{r}
+#Create a function that produces the target density of the Rayleigh distribution.
+rayleigh_distribution <- function(x, sigma ){
+  stopifnot(is.numeric(sigma), sigma > 0)
+  rayleigh_function <-ifelse( x> 0 , ((x/sigma^2)*exp(-x^2/(2*sigma^2))), 0 )
+  return(rayleigh_function)
+}
+  
+
+```
+### Part B:
+```{r}
+#Produce a graphical inspection of the Rayleigh density for scale parameters
+x <- seq(length.out = 10000,from =-1,to = 50 )
+
+df<- data.frame(x=x)
+
+graph<- df %>% mutate(sigma1 =rayleigh_distribution(x,2), sigma2 =rayleigh_distribution(x,5), sigma3 = rayleigh_distribution(x,15) ) 
+ggplot(graph) + geom_line(aes(x= x, y= sigma1)) +geom_line(aes(x= x, y= sigma2)) +geom_line(aes(x= x, y= sigma3)) 
+
+```
+### Part C:
+```{r}
+sigma<- 2
+#Generate 10 chains each with 2000 steps
+n_steps  = 2000
+n_chains = 10
+
+propsal_function <- function(x) {
+  xp<- x + rnorm(n=1, mean= 0, sd= .1)
+  xp
+  }
+
+
+matrix_1 <- matrix(NA, nrow = n_steps, ncol = n_chains)
+
+for (j in 1:n_chains) {
+  start <- runif(1, 0, 10)  
+  chain <- MCMC_sigma(rayleigh_distribution, propsal_function,start, n_steps, sigma)
+  sd(chain)
+  matrix_1[, j] <- chain
+}
+
+hist(as.vector(matrix_1), breaks = 80, prob = TRUE)
+curve(rayleigh_distribution(x,2), from = -10, to = 10, add = TRUE, lwd = 2)
+
+```
+### Part D:
+```{r}
+matrix_1 <- tail(matrix_1, 1000)
+gelman_diagnostics(matrix_1)
+```
+Our $\hat{R} = 1.661441$ is way to high. we need it to be closer to 1.05 meaning our chains converging means are not covering closely. we need to update our proposal function to get a better sample.
+
+### Part E:
+```{r}
+#--------------
+#Part C
+#--------------
+sigma<- 2
+#Generate 10 chains each with 2000 steps
+n_steps  = 2000
+n_chains = 10
+
+#using the proposal function U nif orm(-1, 1)
+propsal_function <- function(x) {
+  xp<- x + rnorm(n=1, mean= 0, sd= 1)
+  xp
+  }
+
+
+matrix_.1 <- matrix(NA, nrow = n_steps, ncol = n_chains)
+
+for (j in 1:n_chains) {
+  start <- runif(1, 0, 10)  
+  chain <- MCMC_sigma(rayleigh_distribution, propsal_function,start, n_steps, sigma)
+  sd(chain)
+  matrix_.1[, j] <- chain
+}
+
+hist(as.vector(matrix_.1), breaks = 80, prob = TRUE)
+curve(rayleigh_distribution(x,2), from = -10, to = 10, add = TRUE, lwd = 2)
+
+#--------------
+#Part D
+#--------------
+matrix_.1 <- tail(matrix_.1, 1000)
+
+gelman_diagnostics(matrix_.1)
+
+```
+  we now are getting a $\hat{R} = 1.00634$ which is way better our proposal_function is giving better perturbations. 
+### Part F:
+
+```{r}
+#--------------
+#Part C
+#--------------
+sigma<- 2
+#Generate 10 chains each with 2000 steps
+n_steps  = 2000
+n_chains = 10
+
+#using the proposal function U nif orm(-1, 1)
+propsal_function <- function(x) {
+  xp<- x + rnorm(n=1, mean= 0, sd= 25)
+  xp
+  }
+
+
+matrix_25 <- matrix(NA, nrow = n_steps, ncol = n_chains)
+
+for (j in 1:n_chains) {
+  start <- runif(1, 0, 10)  
+  chain <- MCMC_sigma(rayleigh_distribution, propsal_function,start, n_steps, sigma)
+  sd(chain)
+  matrix_25[, j] <- chain
+}
+
+hist(as.vector(matrix_25), breaks = 80, prob = TRUE)
+curve(rayleigh_distribution(x,2), from = -10, to = 10, add = TRUE, lwd = 2)
+
+#--------------
+#Part D
+#--------------
+matrix_25 <- tail(matrix_25, 1000)
+
+gelman_diagnostics(matrix_25)
+
+```
+
+  Now the proposal_function has too much variance when trying to give proposed next's steps. This shows the optimization part of the proposal function were we need to hone in on the function not too much nad not too little. A grid search could work great for finding that sweat spot trying to find the minimum $\hat{R}$ value.
+```{r}
+#I need to ask Bianca how to make par() plots again to compare graphs
+par(mfrow = c(3, 1))
+
+df_.1 <- data.frame(
+  step  = rep(seq_len(nrow(matrix_.1)), times = n_chains),
+  value = as.vector(matrix_.1),
+  chain = factor(rep(seq_len(n_chains), each = nrow(matrix_.1)))
+)
+
+ggplot(df_.1, aes(x = step, y = value, color = chain, group = chain)) +
+  geom_line(linewidth = 0.4, alpha = 0.9) +
+  labs(title = "Rayleigh MCMC (sd = .1) — Trace plot (10 chains)",
+       x = "Iteration", y = "State (x)") +
+  theme_minimal() +
+  theme(legend.position = "right")
+
+df_1 <- data.frame(
+  step  = rep(seq_len(nrow(matrix_1)), times = n_chains),
+  value = as.vector(matrix_1),
+  chain = factor(rep(seq_len(n_chains), each = nrow(matrix_1)))
+)
+
+ggplot(df_1, aes(x = step, y = value, color = chain, group = chain)) +
+  geom_line(linewidth = 0.4, alpha = 0.9) +
+  labs(title = "Rayleigh MCMC (sd = 1) — Trace plot (10 chains)",
+       x = "Iteration", y = "State (x)") +
+  theme_minimal() +
+  theme(legend.position = "right")
+
+df_25 <- data.frame(
+  step  = rep(seq_len(nrow(matrix_25)), times = n_chains),
+  value = as.vector(matrix_25),
+  chain = factor(rep(seq_len(n_chains), each = nrow(matrix_25)))
+)
+
+ggplot(df_25, aes(x = step, y = value, color = chain, group = chain)) +
+  geom_line(linewidth = 0.4, alpha = 0.9) +
+  labs(title = "Rayleigh MCMC (sd = 25) — Trace plot (10 chains)",
+       x = "Iteration", y = "State (x)") +
+  theme_minimal() +
+  theme(legend.position = "right")
+
+
+
+```
+ I ploted the mixing of the graphs and you can see with the sd= 25 we have stagnation, with the first one they are random walking around and never jumping out to the extremes and with the sd= 1 then we can see proper mixing of the chains and a convergence trying to be found. 
+ 
+ 
+# Exercise 3
+```{r}
+mu <- c(-3, 0, 3)
+f <- function(x)
+0.25 * dnorm(x, mu[1], sd) +
+0.5 * dnorm(x, mu[2], sd) +
+0.25 * dnorm(x, mu[3], sd)
+
+propsal_function <- function(x) {
+  xp<- x + rnorm(n=1, mean= 0, sd= 0.5)
+  xp
+  }
+start <- runif(1, max = 10, min =-10)
+#test to see if start and propsal_function work
+start
+propsal_function(start)
+```
+
+
+```{r}
+#--------------
+#Part A
+#--------------
+#Ensure sd <- 1
+sd <- 1
+#produce 5 chains each of 10000
+n_steps  = 10000
+n_chains = 5
+
+matrix <- matrix(NA, nrow = n_steps, ncol = n_chains)
+
+for (j in 1:n_chains) {
+  start <- runif(1, -10, 10)  
+  chain <- MCMC(f, propsal_function,start, n_steps)
+  sd(chain)
+  matrix[, j] <- chain
+}
+
+matrix <- tail(matrix, 5000)
+#--------------
+#Part b
+#--------------
+#Compare a chain to the target density graphically
+hist(as.vector(matrix), breaks = 80, prob = TRUE,
+     main = "Mixture MCMC (last 5k from 5 chains)", xlab = "x")
+curve(f, from = -10, to = 10, add = TRUE, lwd = 2)
+#--------------
+#Part c
+#--------------
+#Evaluate on Gelman diagnostics
+gelman_diagnostics(matrix)
+
+```
+Part C: Comments on Gelman diagnostics
+
+  With our estimator returning $\hat{R} = 1.016196$ we indicate the between-chain variance (B) is close to the within-chain variance (W) and the chains are sampling from the same stationary distribution. acceptable values being $<= 1.05$. Our $n_{eff} = 157.1554$ is defiantly large but we can conclude that these diagnostics support mixing chains.
+
+### Part D:
+
+```{r}
+#--------------
+#Part A
+#--------------
+#Ensure sd <- .5
+sd <- .5
+#produce 5 chains each of 10000
+n_steps  = 10000
+n_chains = 5
+
+matrix <- matrix(NA, nrow = n_steps, ncol = n_chains)
+
+
+for (j in 1:n_chains) {
+  start <- runif(1, -10, 10)  
+  chain <- MCMC(f, propsal_function,start, n_steps)
+  sd(chain)
+  matrix[, j] <- chain
+}
+matrix <- tail(matrix, 5000)
+#--------------
+#Part b
+#--------------
+#Compare a chain to the target density graphically
+hist(as.vector(matrix), breaks = 80, prob = TRUE,
+     main = "Mixture MCMC (last 5k from 5 chains)", xlab = "x")
+curve(f, from = -10, to = 10, add = TRUE, lwd = 2)
+#--------------
+#Part c
+#--------------
+#Evaluate on Gelman diagnostics
+gelman_diagnostics(matrix)
+
+```
+  With our estimator now returning $\hat{R} = 1.066006$ we indicate the between-chain variance (B) is NOT close to the within-chain variance (W) and the chains are sampling from NOT the same stationary distribution. REJECTED values being $>= 1.05$. Our $n_{eff} = 41.6044$ is less. We can NOT conclude that these diagnostics support mixing chains!! We see more samples outside of the target decency now and our graph not looking perfect. 
+### Part E:
+
+```{r}
+sd <- .25
+
+n_steps  = 10000
+n_chains = 5
+
+matrix <- matrix(NA, nrow = n_steps, ncol = n_chains)
+
+
+for (j in 1:n_chains) {
+  start <- runif(1, -10, 10)  
+  chain <- MCMC(f, propsal_function,start, n_steps)
+  sd(chain)
+  matrix[, j] <- chain
+}
+matrix <- tail(matrix, 5000)
+hist(as.vector(matrix), breaks = 80, prob = TRUE,
+     main = "Mixture MCMC (last 5k from 5 chains)", xlab = "x")
+curve(f, from = -10, to = 10, add = TRUE, lwd = 2)
+
+gelman_diagnostics(matrix)
+
+```
+  With our estimator now returning $\hat{R} = 1.066006$ we indicate the between-chain variance (B) is NOT close to the within-chain variance (W) and the chains are sampling from NOT the same stationary distribution. REJECTED values being $>= 1.05$. Our $n_{eff} = 41.6044$ is less. We can NOT conclude that these diagnostics support mixing chains!! We see more samples outside of the target decency now and our graph not looking perfect. 
+
+### Part F:
+  The 3 exercises and the 3 parts to this problem we have done show the advantages and disadvantages of the MCMC very quickly. the 3 parts in this problem start to show how an MCMC proposal function may completely miss a portion or the density if they are to complex. As sd of our functions decreases there becomes a more complex and spreed apart density. our MCMC because its based off a chain needs to get lucky and bounce out to the second distribution and has difficulty landing into it the further apart they are. the proposal function is the perpetrator and tries to kick the chain and depending on the strength and direction of the kick the perturbation may never find all distributions. To improve our MCMC sampler a smarter proposal function needs to be implemented that can give better proposal kicks. 
+
+# Exercise 4
+  I defiantly got confused on this problem about this line here "you can use rnorm() and rexp() to draw random samples for X and Y". If we can just take a random sample why cant we take n random samples and find the mean, variance, 5th percentile, and 95th percentile. like this:
+  
+```{r}
+
+n <- 1e5
+# X ~ N(10, 2^2), Y ~ Exp(rate = 0.2)
+x <- rnorm(n, mean = 10, sd = 2)
+y <- rexp(n, rate = 0.2)
+z <- x + y
+
+mean(z)
+var(z)
+quantile(z, probs = c(0.05, 0.95), names = FALSE)
+hist(z, breaks = 80, prob = TRUE, xlab = "x") 
+
+
+```
+  If you want us to still use an MCMC(a "simulation taught in-class") then getting the PDF for the function doesn't work with just adding the density together. This was the closes I got but I don't use rnorm or rexp because we are simulating the samples
+
+```{r}
+n_steps  = 100000
+n_chains = 5
+x <- seq(from = -10, to = 100, by = 1000)
+
+mu <- 10
+sigma <- 2
+lambda <- 0.2
+
+#X ~ N (mu = 10, sigma2 = 4)
+#Y ~ Exp(lamda = 0.2)
+#Z = X + Y 
+Z_distribution <- function(x){dnorm(x, mean = 10, sd= 2) + dexp(x , rate= .2)}
+
+propsal_function <- function(x) {
+  xp<- x + rnorm(n=1, mean= 0, sd= 1)
+  xp
+  }
+n_steps  = 1e5
+n_chains = 5
+
+matrix <- matrix(NA, nrow = n_steps, ncol = n_chains)
+
+
+for (j in 1:n_chains) {
+  start <- runif(1, -10, 10)  
+  chain <- MCMC(Z_distribution, propsal_function, start, n_steps)
+  sd(chain)
+  matrix[, j] <- chain
+}
+matrix <- tail(matrix, 5000)
+hist(as.vector(matrix), breaks = 80, prob = TRUE, xlab = "x") 
+curve(Z_distribution(x),add = TRUE)
+
+
+mean_Z <- mean(as.vector(matrix))
+var_Z  <- var(as.vector(matrix))
+q_Z    <- quantile(as.vector(matrix), c(0.05, 0.95))
+gelman <- gelman_diagnostics(matrix)
+
+print(paste("diagnostic:", mean_Z, var_Z, q_Z, gelman))
+
+```
+
+This is what ChatGPT gave me for an MCMC but it actually inst? i started refactoring to code to figure out its just a chain
+
+```{r}
+n_steps  = 100000
+n_chains = 5
+x <- seq(from = -10, to = 100, by = 1000)
+
+matrix <- matrix(NA_real_, nrow = n_steps, ncol = n_chains)
+
+
+for (j in 1:n_chains) {
+  
+  z <- numeric(n_steps)
+  x<-rnorm(1)
+  y<-rexp(1, lambda)
+
+  for (t in 1:n_steps) {
+    x <- rnorm(1, mean = 10, sd = 2)
+    y <- rexp(1, rate = .2)
+    z[t] <- x + y
+  }
+  matrix[, j] <- z
+}
+
+matrix <- tail(matrix, 1000)
+
+mean_Z <- mean(as.vector(matrix))
+var_Z  <- var(as.vector(matrix))
+q_Z    <- quantile(as.vector(matrix), probs = c(0.05, 0.95), names = FALSE)
+gelman <- gelman_diagnostics(matrix)
+
+
+print(c(mean = mean_Z, var = var_Z, q05 = q_Z[1], q95 = q_Z[2], gelman = gelman))
+
+
+hist(as.vector(matrix), breaks = 80, probability = TRUE, col = "grey85", border = "grey50",
+     main = "Posterior draws of Z = X + Y via Gibbs MCMC",
+     xlab = "Z")
+
+lines(density(as.vector(matrix)), lwd = 2)
+
+```

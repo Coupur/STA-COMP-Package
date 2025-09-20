@@ -16,26 +16,26 @@
 #' x <- accept_reject_sampler(f, c(0,1), 5000)
 #' mean(x)
 #' @export
-accept_reject_sampler <- function(pdf, domain, n, M = NULL, pad = 0.05, batch = 1000) {
-  stopifnot(length(domain) == 2L, is.finite(domain[1]), is.finite(domain[2]), domain[1] < domain[2])
-  a <- domain[1]; b <- domain[2]
-  if (is.null(M)) {
-    M <- stats::optimize(pdf, interval = c(a, b), maximum = TRUE)$objective
-    M <- (1 + pad) * M
-  }
-  out <- numeric(n)
-  k <- 0L
-  batch <- max(1000L, as.integer(batch))
-  while (k < n) {
-    x <- stats::runif(batch, a, b)
-    y <- stats::runif(batch, 0, M)
-    keep <- y <= pdf(x)
-    kept <- x[keep]
-    n_take <- min(length(kept), n - k)
-    if (n_take > 0L) {
-      out[(k + 1L):(k + n_take)] <- kept[seq_len(n_take)]
-      k <- k + n_take
+accept_reject_sampler <- function(pdf, domain, n_samples) {
+  
+  #find the max height of the function
+  M <- max(pdf(seq(domain[1], domain[2], length.out = 2001 ))) 
+  M <- M *1.1
+  
+  out <- numeric(n_samples)
+  
+  i <- 0
+  
+  while(i < n_samples){
+    
+    x <- runif(1, domain[1], domain[2])
+    y <- runif(1, 0, M)
+    
+    
+    if( y <= pdf(x)){
+      i <- i + 1
+      out[i] <- x
     }
   }
-  out
+  return(out)
 }

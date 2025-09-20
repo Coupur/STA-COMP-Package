@@ -4,6 +4,8 @@ author: "Sam Utzinger"
 date: "`r Sys.Date()`"
 output: pdf_document
 ---
+All Code uploaded to GitHub with a package https://github.com/Coupur/STA-COMP-Package
+
 ```{r message=FALSE, warning=FALSE}
 library(ggplot2)
 ```
